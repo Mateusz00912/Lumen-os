@@ -1,0 +1,82 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare web files (bundle libraries offline)
+        run: |
+          set -e
+          mkdir -p build/www/lib/mediapipe/wasm build/deps
+          cd build/deps
+          npm init -y >/dev/null
+          npm install three@0.160.0 @mediapipe/tasks-vision@0.10.14
+          cd ../..
+          cp build/deps/node_modules/three/build/three.module.js build/www/lib/three.module.js
+          cp build/deps/node_modules/@mediapipe/tasks-vision/vision_bundle.mjs build/www/lib/mediapipe/
+          cp build/deps/node_modules/@mediapipe/tasks-vision/wasm/* build/www/lib/mediapipe/wasm/
+          curl -L --fail -o build/www/lib/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          if [ -f index.html ]; then cp index.html build/www/index.html; else cp vr_os.html build/www/index.html; fi
+          cp manifest.json icon-192.png icon-512.png build/www/ || true
+          ls -la build/www build/www/lib
+
+      - name: Create Android project (Capacitor)
+        working-directory: build
+        run: |
+          set -e
+          npm init -y >/dev/null
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Lumen OS" io.github.mateusz00912.lumenos --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Configure Android (camera, landscape, fullscreen)
+        working-directory: build/android
+        run: |
+          set -e
+          M=app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' $M
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' $M
+          S=app/src/main/res/values/styles.xml
+          sed -i 's#<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">#<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">\n        <item name="android:windowFullscreen">true</item>\n        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>#' $S
+          cat $M
+          cat $S
+
+      - name: Build debug APK
+        working-directory: build/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Name the APK
+        run: cp build/android/app/build/outputs/apk/debug/app-debug.apk Lumen-OS.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-OS-apk
+          path: Lumen-OS.apk
+
+      - name: Attach APK to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" Lumen-OS.apk --clobber --repo "${{ github.repository }}"
