@@ -2,7 +2,7 @@ Lumen OS
 
 Własny system w stylu Meta Horizon OS dla telefonu włożonego w gogle VR Box. Działa w całości w przeglądarce, w jednym pliku HTML. Bez instalacji, bez aplikacji z Google Play.
 
-Uruchom: https://mateusz00912.github.io/Lumen-os/vr_os.html
+Uruchom: https://mateusz00912.github.io/Lumen-os/index.html
 
 Co potrafi
 
@@ -55,7 +55,7 @@ Pliki
 
 Plik
 Rola
-vr_os.html
+index.html
 cały system
 sw.js
 tryb offline (service worker)
