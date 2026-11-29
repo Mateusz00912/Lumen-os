@@ -1,8 +1,8 @@
 {
   "name": "Lumen OS",
   "short_name": "Lumen OS",
-  "id": "./vr_os.html",
-  "start_url": "./vr_os.html",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
